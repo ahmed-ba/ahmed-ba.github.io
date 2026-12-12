@@ -34,6 +34,8 @@
   var CLICK_AMP = 5.5;
   var IDLE_AFTER = 3000;      // ms without input before dropping the frame rate
   var IDLE_FRAME = 1000 / 24;
+  var DEEP_IDLE_AFTER = 10000; // after this the waves have died out: only the thermal shimmer is left
+  var DEEP_IDLE_FRAME = 1000 / 12;
   var MAX_ATOMS = 4500;       // the bond length grows on very large viewports to stay under this
 
   var ALPHA = [0.1, 0.18, 0.28, 0.42, 0.6];
@@ -48,7 +50,7 @@
   var X, Y, UX, UY, VX, VY, AX, AY, PX, PY, E, NB, BA, BB;
   var cache = document.createElement('canvas');
 
-  var running = false, raf = 0, last = 0, lastDraw = 0, acc = 0, lastKick = -1e9;
+  var running = false, raf = 0, timer = 0, last = 0, lastDraw = 0, acc = 0, lastKick = -1e9;
   var ptr = { x: 0, y: 0, lx: 0, ly: 0, inside: false, moved: false, pulse: null };
 
   // Honeycomb lattice with bond length b, rotated by theta about the centre,
@@ -246,10 +248,34 @@
     return L > 4 ? 4 : L;
   }
 
-  function frame(now) {
+  // While there is input or a wave is still moving, frames come from rAF
+  // every refresh. When idle, the next frame is requested from a timer, so the
+  // browser is not woken 60 times a second only to skip the frame. Pointer
+  // input cancels the timer (see wake).
+  function schedule(delay) {
+    if (delay > 12) {
+      timer = setTimeout(function () { timer = 0; raf = requestAnimationFrame(frame); }, delay - 8);
+    } else {
+      raf = requestAnimationFrame(frame);
+    }
+  }
+
+  function wake() {
+    if (!running || !timer) return;
+    clearTimeout(timer);
+    timer = 0;
     raf = requestAnimationFrame(frame);
+  }
+
+  function frame(now) {
+    raf = 0;
+    var quiet = now - lastKick;
+    var minFrame = quiet > DEEP_IDLE_AFTER ? DEEP_IDLE_FRAME : quiet > IDLE_AFTER ? IDLE_FRAME : 0;
     var input = ptr.moved || ptr.pulse;
-    if (!input && now - lastKick > IDLE_AFTER && now - lastDraw < IDLE_FRAME) return;
+    if (!input && now - lastDraw < minFrame) {
+      schedule(minFrame - (now - lastDraw));
+      return;
+    }
 
     if (ptr.pulse) {
       kick(ptr.pulse[0], ptr.pulse[1], CLICK_AMP, 2.2 * bond);
@@ -273,6 +299,8 @@
 
     draw();
     lastDraw = now;
+    quiet = now - lastKick; // a kick in this frame restarts the full frame rate
+    schedule(quiet > DEEP_IDLE_AFTER ? DEEP_IDLE_FRAME : quiet > IDLE_AFTER ? IDLE_FRAME : 0);
   }
 
   function update() {
@@ -285,6 +313,9 @@
     } else if (!go && running) {
       running = false;
       cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      raf = 0;
+      timer = 0;
     }
   }
 
@@ -303,12 +334,13 @@
     if (!p) { ptr.inside = false; return; }
     if (!ptr.inside) { ptr.lx = p[0]; ptr.ly = p[1]; ptr.inside = true; }
     ptr.x = p[0]; ptr.y = p[1]; ptr.moved = true;
+    wake();
   }, { passive: true });
 
   window.addEventListener('pointerdown', function (e) {
     if (!running) return;
     var p = local(e);
-    if (p) ptr.pulse = p;
+    if (p) { ptr.pulse = p; wake(); }
   }, { passive: true });
 
   // Pointer left the window: the next entry should not count as a long jump.
