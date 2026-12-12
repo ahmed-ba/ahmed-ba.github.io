@@ -1,5 +1,8 @@
 /*
- * Background for the hero: a toy model of lattice vibrations in graphene.
+ * Page background: a toy model of lattice vibrations in graphene.
+ *
+ * The canvas is fixed to the viewport and sits behind all content, so the
+ * pointer can start a wave anywhere on the page, at any scroll position.
  *
  * Two honeycomb layers. The lower one is twisted by a few degrees and drawn
  * once (it only shows a faint moire). The upper one is a mass-spring network:
@@ -15,7 +18,6 @@
   if (!canvas || !canvas.getContext) return;
   var ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) return;
-  var hero = canvas.parentElement;
 
   var BG = '#0b0c0d';
   var RGB = '143, 211, 216';
@@ -32,6 +34,7 @@
   var CLICK_AMP = 5.5;
   var IDLE_AFTER = 3000;      // ms without input before dropping the frame rate
   var IDLE_FRAME = 1000 / 24;
+  var MAX_ATOMS = 4500;       // the bond length grows on very large viewports to stay under this
 
   var ALPHA = [0.1, 0.18, 0.28, 0.42, 0.6];
   var STROKE = ALPHA.map(function (a) { return 'rgba(' + RGB + ', ' + a + ')'; });
@@ -46,7 +49,6 @@
   var cache = document.createElement('canvas');
 
   var running = false, raf = 0, last = 0, lastDraw = 0, acc = 0, lastKick = -1e9;
-  var heroVisible = true;
   var ptr = { x: 0, y: 0, lx: 0, ly: 0, inside: false, moved: false, pulse: null };
 
   // Honeycomb lattice with bond length b, rotated by theta about the centre,
@@ -104,14 +106,24 @@
     };
   }
 
+  // Bond length for a w x h viewport: the v1 sizes, made longer when needed so
+  // that the atom count (one atom per 3*sqrt(3)/4 b^2, plus the margin) stays
+  // under MAX_ATOMS.
+  function bondFor(w, h) {
+    var b = w < 640 ? 15 : w < 1100 ? 17 : 19;
+    var perAtom = (3 * Math.sqrt(3)) / 4;
+    while ((w + 4 * b) * (h + 4 * b) / (perAtom * b * b) > MAX_ATOMS) b += 1;
+    return b;
+  }
+
   function build() {
-    var r = hero.getBoundingClientRect();
+    var r = canvas.getBoundingClientRect();
     W = Math.max(1, Math.round(r.width));
     H = Math.max(1, Math.round(r.height));
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
-    bond = W < 640 ? 15 : W < 1100 ? 17 : 19;
+    bond = bondFor(W, H);
 
     var top = honeycomb(W, H, bond, 0);
     X = top.xs; Y = top.ys; BA = top.ba; BB = top.bb;
@@ -264,7 +276,7 @@
   }
 
   function update() {
-    var go = !reduced() && heroVisible && !document.hidden;
+    var go = !reduced() && !document.hidden;
     if (go && !running) {
       running = true;
       last = performance.now();
@@ -282,6 +294,9 @@
     return x >= 0 && y >= 0 && x <= r.width && y <= r.height ? [x, y] : null;
   }
 
+  // The canvas is fixed at the top left of the viewport, so client
+  // coordinates are canvas coordinates. Listening on window means the pointer
+  // works over text, images and links as well.
   window.addEventListener('pointermove', function (e) {
     if (!running) return;
     var p = local(e);
@@ -296,8 +311,13 @@
     if (p) ptr.pulse = p;
   }, { passive: true });
 
+  // Pointer left the window: the next entry should not count as a long jump.
+  document.addEventListener('pointerout', function (e) {
+    if (!e.relatedTarget) ptr.inside = false;
+  }, { passive: true });
+
   function rebuild() {
-    var r = hero.getBoundingClientRect();
+    var r = canvas.getBoundingClientRect();
     if (Math.round(r.width) === W && Math.round(r.height) === H &&
         Math.min(window.devicePixelRatio || 1, 2) === dpr) return;
     build();
@@ -312,16 +332,9 @@
     new ResizeObserver(function () {
       cancelAnimationFrame(pending);
       pending = requestAnimationFrame(rebuild);
-    }).observe(hero);
+    }).observe(canvas);
   } else {
     window.addEventListener('resize', rebuild);
-  }
-
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(function (entries) {
-      heroVisible = entries[entries.length - 1].isIntersecting;
-      update();
-    }).observe(hero);
   }
 
   document.addEventListener('visibilitychange', update);
