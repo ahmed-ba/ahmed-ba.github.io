@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Junyoung Sa</title>
+  <meta name="description" content="Junyoung Sa, M.S. student in Mechanical Engineering at The University of Tokyo. Research on heat transport across graphene interfaces.">
+  <meta name="theme-color" content="#0b0c0d">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://sjy-14.github.io/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/lattice.js" defer></script>
+  <script src="js/main.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#research">Skip to content</a>
+
+  <header class="site-header">
+    <a class="brand" href="#top">Junyoung Sa</a>
+    <nav class="site-nav" aria-label="Sections">
+      <ul>
+        <li><a href="#research">Research</a></li>
+        <li><a href="#talks">Talks</a></li>
+        <li><a href="#education">Education</a></li>
+        <li><a href="#experience">Experience</a></li>
+        <li><a href="#stack">Stack</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="content">
+    <section class="hero" id="top" aria-labelledby="name">
+      <canvas id="lattice" aria-hidden="true"></canvas>
+      <div class="hero-inner">
+        <h1 id="name">Junyoung Sa</h1>
+        <p class="role">M.S. student in Mechanical Engineering, The University of Tokyo</p>
+        <p class="bio">I am a master's student in Prof. Junichiro Shiomi's Thermal Energy Engineering Lab at The University of Tokyo. I study how heat crosses the interface between two graphene layers, together with Prof. Vasili Perebeinos at the University at Buffalo. I write the calculations in Python and Fortran and run them on an HPC cluster. Before Tokyo, I studied aerospace engineering at Kyushu University and graduated first in my department in 2025.</p>
+        <ul class="links">
+          <li><a class="btn" href="https://github.com/SJY-14" rel="me">GitHub &#8599;</a></li>
+          <!-- <li><a class="btn" href="cv.pdf">CV &#8599;</a></li> -->
+          <!-- <li><a class="btn" href="mailto:">Email</a></li> -->
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="research" aria-labelledby="research-h">
+      <h2 class="section-label" id="research-h"><span class="num">01</span> Research</h2>
+      <div class="section-body">
+        <h3 class="topic">Heat transport across graphene interfaces</h3>
+        <p>When two graphene layers are stacked, heat has to cross the weak van der Waals gap between them. Published calculations of the thermal conductance across this gap disagree with each other by about a factor of ten.</p>
+        <p>I traced where the disagreement comes from. I kept every part of the calculation fixed except the interlayer potential, then compared the results phonon by phonon. The conductance I obtain agrees with experiment.</p>
+        <dl class="figures">
+          <div>
+            <dt>&asymp;10&times;</dt>
+            <dd>spread between published calculations</dd>
+          </div>
+          <div>
+            <dt>104.6</dt>
+            <dd>my calculation, MW&nbsp;m<sup>&minus;2</sup>&nbsp;K<sup>&minus;1</sup></dd>
+          </div>
+          <div>
+            <dt>105&nbsp;&plusmn;&nbsp;3</dt>
+            <dd>measured, MW&nbsp;m<sup>&minus;2</sup>&nbsp;K<sup>&minus;1</sup></dd>
+          </div>
+        </dl>
+        <h3 class="topic topic-2">Current work: twisted bilayer graphene</h3>
+        <p>I am now extending the same approach to twisted bilayers. I calculate how phonon transmission and phonon spectral functions change with the twist angle, and compare interlayer potentials, such as the one by Lebedeva, to see how much the result depends on that choice.</p>
+        <p>The code is written in Python and Fortran and runs on an HPC cluster. The work is a collaboration with Prof. Vasili Perebeinos (University at Buffalo), carried out in Prof. Junichiro Shiomi's lab at The University of Tokyo.</p>
+      </div>
+    </section>
+
+    <section class="section" id="talks" aria-labelledby="talks-h">
+      <h2 class="section-label" id="talks-h"><span class="num">02</span> Papers &amp; Talks</h2>
+      <div class="section-body">
+        <h3 class="group-label">Papers</h3>
+        <ol class="entries">
+          <li class="entry">
+            <p class="when">In prep.</p>
+            <div>
+              <h4 class="title">Manuscript on interlayer thermal transport in bilayer and twisted bilayer graphene</h4>
+              <p class="meta"><b>Junyoung Sa</b>, with J. Shiomi and V. Perebeinos</p>
+              <p class="meta">For Physical Review B</p>
+              <ul class="tags">
+                <li class="tag">First author</li>
+                <li class="tag">In preparation</li>
+              </ul>
+            </div>
+          </li>
+        </ol>
+
+        <h3 class="group-label">Talks</h3>
+        <ol class="entries">
+          <li class="entry">
+            <p class="when">2026</p>
+            <div>
+              <h4 class="title">JSAP Autumn Meeting 2026</h4>
+              <p class="meta">The Japan Society of Applied Physics</p>
+              <ul class="tags">
+                <li class="tag">Talk</li>
+                <li class="tag">Japanese</li>
+              </ul>
+            </div>
+          </li>
+          <li class="entry">
+            <p class="when">2025</p>
+            <div>
+              <h4 class="title">JUNCTION 2025</h4>
+              <p class="meta">Buffalo, NY, USA</p>
+              <ul class="tags">
+                <li class="tag">Talk</li>
+                <li class="tag">English</li>
+              </ul>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="education" aria-labelledby="education-h">
+      <h2 class="section-label" id="education-h"><span class="num">03</span> Education &amp; Scholarships</h2>
+      <div class="section-body">
+        <ol class="entries">
+          <li class="entry">
+            <p class="when">Expected<br>Mar 2027</p>
+            <div>
+              <h3 class="title">The University of Tokyo</h3>
+              <p class="meta">M.S., Mechanical Engineering</p>
+              <p class="desc">Thermal Energy Engineering Lab, Prof. Junichiro Shiomi.</p>
+              <p class="award"><span class="tag">Scholarship</span> <span>MEXT Scholarship (Japanese Government Scholarship), Embassy recommendation</span></p>
+            </div>
+          </li>
+          <li class="entry">
+            <p class="when">Mar 2025</p>
+            <div>
+              <h3 class="title">Kyushu University</h3>
+              <p class="meta">B.Eng., Aerospace Engineering</p>
+              <p class="desc">Graduated first in the department. Major GPA 3.84 / 4.00.</p>
+              <p class="award"><span class="tag">Scholarship</span> <span>Korea-Japan Joint Government Scholarship Program for students in science and engineering</span></p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="experience" aria-labelledby="experience-h">
+      <h2 class="section-label" id="experience-h"><span class="num">04</span> Experience</h2>
+      <div class="section-body">
+        <ol class="entries">
+          <li class="entry">
+            <p class="when">Jan&ndash;Feb 2026</p>
+            <div>
+              <h3 class="title">Quantitative Research Intern</h3>
+              <p class="meta">Mitsubishi UFJ Trust Investment Technology Institute (MTEC), Tokyo</p>
+              <p class="desc">Rebuilt the residual income valuation model for TSE-listed stocks, with industry-level mean reversion of ROE, and backtested it over FY2008&ndash;FY2024. Presented the report in Japanese.</p>
+            </div>
+          </li>
+          <li class="entry">
+            <p class="when">Nov 2022&ndash;<br>Mar 2023</p>
+            <div>
+              <h3 class="title">Flight Control Engineering Intern</h3>
+              <p class="meta">PLANA, Tokyo (hybrid-electric eVTOL startup)</p>
+              <p class="desc">Ported Simulink control models to C++ flight software and ran processor-in-the-loop and software-in-the-loop tests.</p>
+            </div>
+          </li>
+          <li class="entry">
+            <p class="when">2021&ndash;2022</p>
+            <div>
+              <h3 class="title">Sergeant, Republic of Korea Army</h3>
+              <p class="desc">Combat engineer squad leader.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="stack" aria-labelledby="stack-h">
+      <h2 class="section-label" id="stack-h"><span class="num">05</span> Stack</h2>
+      <div class="section-body">
+        <dl class="rows">
+          <div>
+            <dt>Code</dt>
+            <dd>Python (NumPy, pandas), Fortran, C++, MATLAB, Bash</dd>
+          </div>
+          <div>
+            <dt>Systems</dt>
+            <dd>Linux, Git, HPC and batch computing</dd>
+          </div>
+          <div>
+            <dt>Methods</dt>
+            <dd>Simulation and analysis of phonon transport</dd>
+          </div>
+          <div>
+            <dt>Languages</dt>
+            <dd>Korean (native), Japanese (JLPT N1), English (TOEIC 985, TOEFL 100)</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" id="contact" aria-labelledby="contact-h">
+      <h2 class="section-label" id="contact-h"><span class="num">06</span> Contact</h2>
+      <div class="section-body">
+        <dl class="rows">
+          <div>
+            <dt>GitHub</dt>
+            <dd><a href="https://github.com/SJY-14" rel="me">github.com/SJY-14</a></dd>
+          </div>
+          <!-- <div><dt>Email</dt><dd><a href="mailto:"></a></dd></div> -->
+          <!-- <div><dt>CV</dt><dd><a href="cv.pdf">PDF</a></dd></div> -->
+        </dl>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; 2026 Junyoung Sa</p>
+    <p>The background is a toy model of lattice vibrations in graphene. Move the pointer over it, or click, to send a wave.</p>
+  </footer>
+</body>
+</html>

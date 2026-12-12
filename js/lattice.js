@@ -1,0 +1,344 @@
+/*
+ * Background for the hero: a toy model of lattice vibrations in graphene.
+ *
+ * Two honeycomb layers. The lower one is twisted by a few degrees and drawn
+ * once (it only shows a faint moire). The upper one is a mass-spring network:
+ * each atom is coupled to its three neighbours, with damping and weak random
+ * kicks standing in for a heat bath. The pointer pushes atoms away from it,
+ * which launches a wave packet through the bonds. Bonds brighten with the
+ * local displacement, so the wavefront is visible as it spreads and decays.
+ */
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('lattice');
+  if (!canvas || !canvas.getContext) return;
+  var ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) return;
+  var hero = canvas.parentElement;
+
+  var BG = '#0b0c0d';
+  var RGB = '143, 211, 216';
+  var TWIST = (3.4 * Math.PI) / 180; // lower layer rotation
+  var SIM_HZ = 60;     // simulation steps per second
+  var K = 0.3;         // spring coupling, per step squared
+  var DAMP = 0.025;    // velocity damping per step
+  var PIN = 0.008;     // weak on-site restoring force
+  var NOISE = 0.07;    // thermal kicks, px per step
+  var T0 = 0.8;        // displacement (px) below which a bond keeps base brightness
+  var GAIN = 1.0;      // brightness levels per px above T0
+  var UMAX = 9;        // drawn displacement is clamped to this (px)
+  var MOVE_GAIN = 0.04;
+  var CLICK_AMP = 5.5;
+  var IDLE_AFTER = 3000;      // ms without input before dropping the frame rate
+  var IDLE_FRAME = 1000 / 24;
+
+  var ALPHA = [0.1, 0.18, 0.28, 0.42, 0.6];
+  var STROKE = ALPHA.map(function (a) { return 'rgba(' + RGB + ', ' + a + ')'; });
+  var FILL = ALPHA.map(function (a) { return 'rgba(' + RGB + ', ' + Math.min(1, a + 0.22) + ')'; });
+
+  var reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function reduced() { return !!(reduceMQ && reduceMQ.matches); }
+
+  var W = 0, H = 0, dpr = 1, bond = 19;
+  var n = 0, nBonds = 0;
+  var X, Y, UX, UY, VX, VY, AX, AY, PX, PY, E, NB, BA, BB;
+  var cache = document.createElement('canvas');
+
+  var running = false, raf = 0, last = 0, lastDraw = 0, acc = 0, lastKick = -1e9;
+  var heroVisible = true;
+  var ptr = { x: 0, y: 0, lx: 0, ly: 0, inside: false, moved: false, pulse: null };
+
+  // Honeycomb lattice with bond length b, rotated by theta about the centre,
+  // covering the w x h box plus a margin. Returns positions and A-B bonds.
+  function honeycomb(w, h, b, theta) {
+    var c = Math.cos(theta), s = Math.sin(theta), r3 = Math.sqrt(3);
+    var a1x = r3 * b * c, a1y = r3 * b * s;
+    var a2x = 0.5 * r3 * b * c - 1.5 * b * s, a2y = 0.5 * r3 * b * s + 1.5 * b * c;
+    var dx = -b * s, dy = b * c; // A to B within a cell
+    var cx = w / 2, cy = h / 2, m = 2 * b;
+    var det = a1x * a2y - a2x * a1y;
+    var corners = [-m, -m, w + m, -m, -m, h + m, w + m, h + m];
+    var i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity;
+    for (var k = 0; k < 8; k += 2) {
+      var qx = corners[k] - cx, qy = corners[k + 1] - cy;
+      var fi = (qx * a2y - qy * a2x) / det, fj = (a1x * qy - a1y * qx) / det;
+      i0 = Math.min(i0, fi); i1 = Math.max(i1, fi);
+      j0 = Math.min(j0, fj); j1 = Math.max(j1, fj);
+    }
+    i0 = Math.floor(i0) - 1; i1 = Math.ceil(i1) + 1;
+    j0 = Math.floor(j0) - 1; j1 = Math.ceil(j1) + 1;
+    var ni = i1 - i0 + 1, nj = j1 - j0 + 1;
+    var index = new Int32Array(ni * nj * 2).fill(-1);
+    var xs = [], ys = [];
+    var i, j, t;
+    for (j = j0; j <= j1; j++) {
+      for (i = i0; i <= i1; i++) {
+        for (t = 0; t < 2; t++) {
+          var x = cx + i * a1x + j * a2x + t * dx;
+          var y = cy + i * a1y + j * a2y + t * dy;
+          if (x < -m || x > w + m || y < -m || y > h + m) continue;
+          index[((j - j0) * ni + (i - i0)) * 2 + t] = xs.length;
+          xs.push(x); ys.push(y);
+        }
+      }
+    }
+    function at(ii, jj, tt) {
+      if (ii < i0 || ii > i1 || jj < j0 || jj > j1) return -1;
+      return index[((jj - j0) * ni + (ii - i0)) * 2 + tt];
+    }
+    var ba = [], bb = [];
+    for (j = j0; j <= j1; j++) {
+      for (i = i0; i <= i1; i++) {
+        var p = at(i, j, 0);
+        if (p < 0) continue;
+        var nbrs = [at(i, j, 1), at(i + 1, j - 1, 1), at(i, j - 1, 1)];
+        for (k = 0; k < 3; k++) {
+          if (nbrs[k] >= 0) { ba.push(p); bb.push(nbrs[k]); }
+        }
+      }
+    }
+    return {
+      xs: Float32Array.from(xs), ys: Float32Array.from(ys),
+      ba: Int32Array.from(ba), bb: Int32Array.from(bb)
+    };
+  }
+
+  function build() {
+    var r = hero.getBoundingClientRect();
+    W = Math.max(1, Math.round(r.width));
+    H = Math.max(1, Math.round(r.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    bond = W < 640 ? 15 : W < 1100 ? 17 : 19;
+
+    var top = honeycomb(W, H, bond, 0);
+    X = top.xs; Y = top.ys; BA = top.ba; BB = top.bb;
+    n = X.length; nBonds = BA.length;
+    UX = new Float32Array(n); UY = new Float32Array(n);
+    VX = new Float32Array(n); VY = new Float32Array(n);
+    AX = new Float32Array(n); AY = new Float32Array(n);
+    PX = new Float32Array(n); PY = new Float32Array(n);
+    E = new Float32Array(n);
+    NB = new Int32Array(n * 3).fill(-1);
+    var cnt = new Uint8Array(n);
+    for (var k = 0; k < nBonds; k++) {
+      var p = BA[k], q = BB[k];
+      NB[p * 3 + cnt[p]++] = q;
+      NB[q * 3 + cnt[q]++] = p;
+    }
+
+    // Background and the twisted lower layer, drawn once.
+    cache.width = canvas.width;
+    cache.height = canvas.height;
+    var c = cache.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = BG;
+    c.fillRect(0, 0, cache.width, cache.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var low = honeycomb(W, H, bond, TWIST);
+    c.beginPath();
+    for (k = 0; k < low.ba.length; k++) {
+      c.moveTo(low.xs[low.ba[k]], low.ys[low.ba[k]]);
+      c.lineTo(low.xs[low.bb[k]], low.ys[low.bb[k]]);
+    }
+    c.strokeStyle = 'rgba(' + RGB + ', 0.05)';
+    c.lineWidth = 0.75;
+    c.stroke();
+
+    // Let the heat bath reach a steady state before the first frame.
+    if (!reduced()) for (k = 0; k < 60; k++) step();
+  }
+
+  function step() {
+    var i, k, o, j, ux, uy, lx, ly;
+    for (i = 0; i < n; i++) {
+      o = i * 3; ux = UX[i]; uy = UY[i]; lx = 0; ly = 0;
+      for (k = 0; k < 3; k++) {
+        j = NB[o + k];
+        if (j < 0) break;
+        lx += UX[j] - ux;
+        ly += UY[j] - uy;
+      }
+      AX[i] = K * lx - PIN * ux;
+      AY[i] = K * ly - PIN * uy;
+    }
+    for (i = 0; i < n; i++) {
+      VX[i] += AX[i] - DAMP * VX[i] + NOISE * (Math.random() - 0.5);
+      VY[i] += AY[i] - DAMP * VY[i] + NOISE * (Math.random() - 0.5);
+      UX[i] += VX[i];
+      UY[i] += VY[i];
+    }
+  }
+
+  // Radial push around (x, y): zero at the centre, largest at sigma.
+  function kick(x, y, amp, sigma) {
+    var r = 3 * sigma, r2 = r * r, inv = 1 / (2 * sigma * sigma);
+    for (var i = 0; i < n; i++) {
+      var dx = X[i] - x, dy = Y[i] - y;
+      if (dx > r || dx < -r || dy > r || dy < -r) continue;
+      var d2 = dx * dx + dy * dy;
+      if (d2 > r2 || d2 < 1e-6) continue;
+      var w = (amp / sigma) * Math.exp(-d2 * inv);
+      VX[i] += w * dx;
+      VY[i] += w * dy;
+    }
+  }
+
+  function draw() {
+    var i, k, p, q, m2, ux, uy, f, L;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(cache, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    for (i = 0; i < n; i++) {
+      ux = UX[i]; uy = UY[i];
+      m2 = ux * ux + uy * uy;
+      E[i] = m2;
+      if (m2 > UMAX * UMAX) { f = UMAX / Math.sqrt(m2); ux *= f; uy *= f; }
+      PX[i] = X[i] + ux;
+      PY[i] = Y[i] + uy;
+    }
+
+    var lines = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    for (k = 0; k < nBonds; k++) {
+      p = BA[k]; q = BB[k];
+      L = level(Math.sqrt(E[p] > E[q] ? E[p] : E[q]));
+      lines[L].moveTo(PX[p], PY[p]);
+      lines[L].lineTo(PX[q], PY[q]);
+    }
+    var dots = [null, null, new Path2D(), new Path2D(), new Path2D()];
+    var any = false;
+    for (i = 0; i < n; i++) {
+      L = level(Math.sqrt(E[i]));
+      if (L >= 2) { dots[L].rect(PX[i] - 0.9, PY[i] - 0.9, 1.8, 1.8); any = true; }
+    }
+
+    for (L = 0; L < 5; L++) {
+      ctx.lineWidth = L < 2 ? 0.75 : 1;
+      ctx.strokeStyle = STROKE[L];
+      ctx.stroke(lines[L]);
+    }
+    if (any) {
+      for (L = 2; L < 5; L++) {
+        ctx.fillStyle = FILL[L];
+        ctx.fill(dots[L]);
+      }
+    }
+  }
+
+  function level(m) {
+    if (m < T0) return 0;
+    var L = 1 + ((m - T0) * GAIN) | 0;
+    return L > 4 ? 4 : L;
+  }
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    var input = ptr.moved || ptr.pulse;
+    if (!input && now - lastKick > IDLE_AFTER && now - lastDraw < IDLE_FRAME) return;
+
+    if (ptr.pulse) {
+      kick(ptr.pulse[0], ptr.pulse[1], CLICK_AMP, 2.2 * bond);
+      ptr.pulse = null;
+      lastKick = now;
+    }
+    if (ptr.moved) {
+      var d = Math.hypot(ptr.x - ptr.lx, ptr.y - ptr.ly);
+      if (d > 0.5) {
+        kick(ptr.x, ptr.y, Math.min(d, 50) * MOVE_GAIN, 1.5 * bond);
+        lastKick = now;
+      }
+      ptr.lx = ptr.x; ptr.ly = ptr.y; ptr.moved = false;
+    }
+
+    acc += (Math.min(now - last, 100) * SIM_HZ) / 1000;
+    last = now;
+    var steps = Math.floor(acc);
+    if (steps > 6) { steps = 6; acc = 0; } else { acc -= steps; }
+    for (var s = 0; s < steps; s++) step();
+
+    draw();
+    lastDraw = now;
+  }
+
+  function update() {
+    var go = !reduced() && heroVisible && !document.hidden;
+    if (go && !running) {
+      running = true;
+      last = performance.now();
+      acc = 0;
+      raf = requestAnimationFrame(frame);
+    } else if (!go && running) {
+      running = false;
+      cancelAnimationFrame(raf);
+    }
+  }
+
+  function local(e) {
+    var r = canvas.getBoundingClientRect();
+    var x = e.clientX - r.left, y = e.clientY - r.top;
+    return x >= 0 && y >= 0 && x <= r.width && y <= r.height ? [x, y] : null;
+  }
+
+  window.addEventListener('pointermove', function (e) {
+    if (!running) return;
+    var p = local(e);
+    if (!p) { ptr.inside = false; return; }
+    if (!ptr.inside) { ptr.lx = p[0]; ptr.ly = p[1]; ptr.inside = true; }
+    ptr.x = p[0]; ptr.y = p[1]; ptr.moved = true;
+  }, { passive: true });
+
+  window.addEventListener('pointerdown', function (e) {
+    if (!running) return;
+    var p = local(e);
+    if (p) ptr.pulse = p;
+  }, { passive: true });
+
+  function rebuild() {
+    var r = hero.getBoundingClientRect();
+    if (Math.round(r.width) === W && Math.round(r.height) === H &&
+        Math.min(window.devicePixelRatio || 1, 2) === dpr) return;
+    build();
+    draw();
+  }
+
+  build();
+  draw();
+
+  if ('ResizeObserver' in window) {
+    var pending = 0;
+    new ResizeObserver(function () {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(rebuild);
+    }).observe(hero);
+  } else {
+    window.addEventListener('resize', rebuild);
+  }
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      heroVisible = entries[entries.length - 1].isIntersecting;
+      update();
+    }).observe(hero);
+  }
+
+  document.addEventListener('visibilitychange', update);
+
+  if (reduceMQ) {
+    var onReduce = function () {
+      if (reduced()) {
+        UX.fill(0); UY.fill(0); VX.fill(0); VY.fill(0);
+        update();
+        draw();
+      } else {
+        update();
+      }
+    };
+    if (reduceMQ.addEventListener) reduceMQ.addEventListener('change', onReduce);
+    else if (reduceMQ.addListener) reduceMQ.addListener(onReduce);
+  }
+
+  update();
+})();
