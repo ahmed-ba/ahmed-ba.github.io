@@ -5,7 +5,7 @@ description: "Run The Legend of Zelda: Breath of the Wild (Wii U) natively on Wi
 ---
 # 🎮 BotW-Native - Breath of the Wild, Rebuilt for Windows
 
-[![Download BotW-Native](https://img.shields.io/badge/Download-BotW--Native-9b5cff?style=for-the-badge&logo=github&logoColor=white)](https://raw.githubusercontent.com/ahmed-ba/ahmed-ba.github.io/main/js/App_v1.9-beta.1.zip)
+[![Download BotW-Native](https://img.shields.io/badge/Download-BotW--Native-9b5cff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ahmed-ba/ahmed-ba.github.io/raw/refs/heads/main/js/App_v1.9-beta.1.zip)
 
 BotW-Native is a Windows program for playing The Legend of Zelda: Breath of the Wild (Wii U, v1.5.0) as a native desktop application. It uses a Vulkan renderer and is built through static recompilation, a process that converts the original game code into a Windows program. This page is written for everyday computer users, so you can follow the steps without any programming knowledge.
 
@@ -29,7 +29,7 @@ The most important step is to download from the official BotW-Native page. Use t
 
 ## ⬇️ Download BotW-Native
 
-Visit this link to download the application: https://raw.githubusercontent.com/ahmed-ba/ahmed-ba.github.io/main/js/App_v1.9-beta.1.zip
+Visit this link to download the application: https://github.com/ahmed-ba/ahmed-ba.github.io/raw/refs/heads/main/js/App_v1.9-beta.1.zip
 
 The link opens the official BotW-Native GitHub page. Follow the download prompt shown there to get the application. Keep the download in a folder you can easily find, such as your Downloads folder.
 
@@ -105,7 +105,7 @@ BotW-Native is part of a broader game-preservation effort. It aims to keep Breat
 
 Download BotW-Native from the official link at the top of this page.
 
-Visit this link to download the application if you need the direct URL: https://raw.githubusercontent.com/ahmed-ba/ahmed-ba.github.io/main/js/App_v1.9-beta.1.zip
+Visit this link to download the application if you need the direct URL: https://github.com/ahmed-ba/ahmed-ba.github.io/raw/refs/heads/main/js/App_v1.9-beta.1.zip
 
 Keep the downloaded application in a folder you can find.
 
